@@ -1,0 +1,26 @@
+#!/bin/bash
+# workspace-mcp-wrapper: Ensures only ONE workspace-mcp holds port 8000.
+# Before starting, kills any existing workspace-mcp processes that are
+# hogging the port, so the newest Cowork chat always wins.
+
+# Kill any existing workspace-mcp processes EXCEPT our parent chain
+MY_PID=$$
+EXISTING_PIDS=$(pgrep -f "workspace-mcp --single-user" 2>/dev/null)
+
+for pid in $EXISTING_PIDS; do
+    if [ "$pid" != "$MY_PID" ]; then
+        kill "$pid" 2>/dev/null
+    fi
+done
+
+# Also free port 8000 if something else grabbed it
+PORT_PID=$(lsof -ti:8000 2>/dev/null)
+if [ -n "$PORT_PID" ]; then
+    kill "$PORT_PID" 2>/dev/null
+fi
+
+# Brief pause to let port release
+sleep 0.5
+
+# Start the real workspace-mcp (exec replaces this shell process)
+exec /Users/kyraatekwana/.local/bin/uvx workspace-mcp --single-user "$@"
